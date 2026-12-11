@@ -50,6 +50,7 @@ import {
 
 import { formatBRL } from "../utils/money";
 import { formatMonthBR, formatDateBR } from "../utils/dateBR";
+import { isConfirmedWithoutInvoice } from "../utils/transactionStatus.js";
 
 import { selectAccounts } from "../store/accountsSlice";
 import { selectTransactionsUi, fetchAllTransactionsThunk as fetchTransactionsThunk } from "../store/transactionsSlice";
@@ -537,9 +538,7 @@ export default function Invoices() {
         const st = resolveStatus(t);
         const cents = Math.abs(centsForStatement(t));
 
-        if (st === "confirmed" || st === "planned") {
-          const hasInvoiceLink = !!(t?.invoice || t?.invoiceId || t?.invoice_id);
-          if (hasInvoiceLink) continue;
+        if (isConfirmedWithoutInvoice(t, st)) {
           bucket.confirmedCents += cents;
         } else if (st === "invoiced") {
           bucket.invoicedCents += cents;
@@ -683,12 +682,9 @@ export default function Invoices() {
         if (resolveDirection(t) !== "expense") continue;
 
         const st = resolveStatus(t);
-        if (st !== "confirmed" && st !== "planned") continue; // ✅ só confirmed (nem paid nem invoiced)
+        if (!isConfirmedWithoutInvoice(t, st)) continue;
 
         if (isInvoicePaymentTxn(t)) continue;
-
-        const hasInvoiceLink = !!(t?.invoice || t?.invoiceId || t?.invoice_id);
-        if (hasInvoiceLink) continue;
 
         const txId = resolveTxnId(t);
         // ✅ se não tem id real, não dá pra fechar (backend precisa de id)
@@ -897,9 +893,7 @@ export default function Invoices() {
 
         const st = resolveStatus(t);
         if (mode === "open") {
-          if (st !== "confirmed" && st !== "planned") continue;
-          const hasInvoiceLink = !!(t?.invoice || t?.invoiceId || t?.invoice_id);
-          if (hasInvoiceLink) continue;
+          if (!isConfirmedWithoutInvoice(t, st)) continue;
         } else {
           if (st !== "invoiced" && st !== "paid") continue;
         }

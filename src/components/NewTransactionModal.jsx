@@ -25,6 +25,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { useDispatch, useSelector } from "react-redux";
 
 import { splitInstallments } from "../utils/splitInstallments";
+import { getInstallmentStatus } from "../utils/transactionStatus.js";
 import { formatBRL } from "../utils/money";
 import { computeInvoiceMonthFromPurchase, ymFromDate } from "../utils/BillingDates.js";
 import { formatMonthBR } from "../utils/dateBR";
@@ -506,7 +507,8 @@ export default function NewTransactionModal({ open, onClose }) {
               chargeDate: chargeDateStr,
               invoiceMonth: invoiceYm,
               amount: formatNumberToBrlInput(partValue),
-              status: idx === 0 ? base.status : "planned",
+              // A confirmed purchase is committed in every installment, not just the first.
+              status: getInstallmentStatus(base.status, idx),
             })
           ).unwrap();
         });
