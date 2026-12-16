@@ -28,7 +28,7 @@ export default function MonthlyComparisonTooltip({ active, payload, label, money
           borderRadius: 1, px: 0.8, py: 0.2, fontSize: 10, fontWeight: 900,
         })}>HOJE</Box>}
       </Stack>
-      {showDailyDetail && dailyRow && <Box sx={{ my: 0.8, py: 0.7, px: 0.9, bgcolor: (theme) => alpha(theme.palette.info.main, 0.09), borderRadius: "5px" }}>
+      {showDailyDetail && dailyRow?.gastoDia != null && <Box sx={{ my: 0.8, py: 0.7, px: 0.9, bgcolor: (theme) => alpha(theme.palette.info.main, 0.09), borderRadius: "5px" }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
           <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Gasto do dia · {String(month || "").slice(5, 7)}/{String(month || "").slice(0, 4)}</Typography>
           <Typography sx={{ fontSize: 13, fontWeight: 900 }}>{money(dailyRow.gastoDia || 0)}</Typography>

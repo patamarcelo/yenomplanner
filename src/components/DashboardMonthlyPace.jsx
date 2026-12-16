@@ -1,4 +1,5 @@
 import MonthlyComparisonTooltip from "./MonthlyComparisonTooltip.jsx";
+import { monthlySeriesLastDay, monthlySeriesValue } from "../utils/monthlySeriesRange.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -584,6 +585,7 @@ export default function DashboardMonthlyPace({
     );
 
     const trackedMonths = [month, ...comparisonMonths];
+    const lastDayByMonth = new Map(trackedMonths.map(ym => [ym, monthlySeriesLastDay(ym, today)]));
     const comparisonSet = new Set(comparisonMonths);
 
     const categoryAcc = new Map();
@@ -602,8 +604,8 @@ export default function DashboardMonthlyPace({
       });
     }
 
-    function emptyDays() {
-      return Array.from({ length: selectedMonthDays }, (_, idx) => ({
+    function emptyDays(ym) {
+      return Array.from({ length: daysInMonth(ym) }, (_, idx) => ({
         day: idx + 1,
         value: 0,
         cumulative: 0,
@@ -616,7 +618,7 @@ export default function DashboardMonthlyPace({
         trackedMonths.forEach((ym) => {
           byMonth[ym] = {
             total: 0,
-            days: emptyDays(),
+            days: emptyDays(ym),
           };
         });
 
@@ -633,7 +635,7 @@ export default function DashboardMonthlyPace({
     function addToCategory(catInfo, refYM, day, amount) {
       if (!catInfo?.key || !day || !amount) return;
       if (!trackedMonths.includes(refYM)) return;
-      if (day < 1 || day > selectedMonthDays) return;
+      if (day < 1 || day > daysInMonth(refYM)) return;
 
       const row = ensureCategoryRow(catInfo);
       row.byMonth[refYM].total += amount;
@@ -755,7 +757,7 @@ export default function DashboardMonthlyPace({
       partial: 0,
       oneOffPartial: 0,
       installmentPartial: 0,
-      days: Array.from({ length: selectedMonthDays }, (_, idx) => ({
+      days: Array.from({ length: daysInMonth(ym) }, (_, idx) => ({
         day: idx + 1,
         value: 0,
         cumulative: 0,
@@ -814,18 +816,19 @@ export default function DashboardMonthlyPace({
       },
     ];
 
-    const lineDays = Array.from({ length: selectedMonthDays }, (_, i) => i + 1);
+    // Keep a common calendar axis, but end each series on its own valid date.
+    const lineDays = Array.from({ length: Math.max(...trackedMonths.map(daysInMonth)) }, (_, i) => i + 1);
 
     const lineData = lineDays.map((day) => {
       const item = {
         day,
-        atual: Number(safeNum(current.days?.[day - 1]?.cumulative).toFixed(2)),
-        gastoDia: Number(safeNum(current.days?.[day - 1]?.value).toFixed(2)),
-        dailyCount: dailyDetails.get(day)?.length || 0,
+        atual: monthlySeriesValue(current.days, day, lastDayByMonth.get(month), "cumulative"),
+        gastoDia: monthlySeriesValue(current.days, day, lastDayByMonth.get(month), "value"),
+        dailyCount: day <= lastDayByMonth.get(month) ? dailyDetails.get(day)?.length || 0 : null,
       };
 
       comparisonRows.forEach((row) => {
-        item[row.key] = Number(safeNum(row.days?.[day - 1]?.cumulative).toFixed(2));
+        item[row.key] = monthlySeriesValue(row.days, day, lastDayByMonth.get(row.ym), "cumulative");
       });
 
       return item;
@@ -838,11 +841,11 @@ export default function DashboardMonthlyPace({
         trackedMonths.forEach((ym) => {
           const base = row.byMonth?.[ym] || {
             total: 0,
-            days: emptyDays(),
+            days: emptyDays(ym),
           };
 
           let acc = 0;
-          const days = (base.days || emptyDays()).map((d) => {
+          const days = (base.days || emptyDays(ym)).map((d) => {
             acc += safeNum(d.value);
             return {
               ...d,
@@ -896,13 +899,11 @@ export default function DashboardMonthlyPace({
       categoryLineDataByKey[row.key] = lineDays.map((day) => {
         const item = {
           day,
-          atual: Number(safeNum(row.byMonth?.[month]?.days?.[day - 1]?.cumulative).toFixed(2)),
+          atual: monthlySeriesValue(row.byMonth?.[month]?.days, day, lastDayByMonth.get(month), "cumulative"),
         };
 
         comparisonRows.forEach((comparison) => {
-          item[comparison.key] = Number(
-            safeNum(row.byMonth?.[comparison.ym]?.days?.[day - 1]?.cumulative).toFixed(2)
-          );
+          item[comparison.key] = monthlySeriesValue(row.byMonth?.[comparison.ym]?.days, day, lastDayByMonth.get(comparison.ym), "cumulative");
         });
 
         return item;
@@ -1320,6 +1321,7 @@ export default function DashboardMonthlyPace({
                       <Line
                         yAxisId="accumulated"
                         type="monotone"
+                        connectNulls={false}
                         dataKey="atual"
                         name="Mês selecionado"
                         stroke={theme.palette.error.main}
@@ -1335,6 +1337,7 @@ export default function DashboardMonthlyPace({
                           key={row.key}
                           yAxisId="accumulated"
                           type="monotone"
+                        connectNulls={false}
                           dataKey={row.key}
                           name={row.label}
                           stroke={comparisonLinePalette[idx % comparisonLinePalette.length]}
@@ -1677,6 +1680,7 @@ export default function DashboardMonthlyPace({
                       />
                       <Line
                         type="monotone"
+                        connectNulls={false}
                         dataKey="atual"
                         name="Mês atual"
                         stroke={selectedCategory?.color || theme.palette.error.main}
@@ -1689,6 +1693,7 @@ export default function DashboardMonthlyPace({
                         <Line
                           key={row.key}
                           type="monotone"
+                        connectNulls={false}
                           dataKey={row.key}
                           name={row.label}
                           stroke={comparisonLinePalette[idx % comparisonLinePalette.length]}
