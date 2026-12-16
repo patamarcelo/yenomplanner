@@ -13,6 +13,7 @@ const Installments = lazy(() => import("../pages/Installments"));
 const AccountsPage = lazy(() => import("../pages/AccountsPage"));
 const BillingPage = lazy(() => import("../pages/BillingPage"));
 const BillsPage = lazy(() => import("../pages/BillsPage"));
+const RevenuesPage = lazy(() => import("../pages/RevenuesPage"));
 
 const CadastrosPage = lazy(() => import("../pages/CadastrosPage"));
 const CategoriasPage = lazy(() => import("../pages/CategoriasPage"));
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
       { path: "contas", element: wrap(<AccountsPage />) },
       { path: "faturamento", element: wrap(<BillingPage />) },
       { path: "despesas", element: wrap(<BillsPage />) },
+      { path: "receitas", element: wrap(<RevenuesPage />) },
 
       { path: "cadastros", element: wrap(<CadastrosPage />) },
       { path: "cadastros/categorias", element: wrap(<CategoriasPage />) },

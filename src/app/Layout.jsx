@@ -48,6 +48,7 @@ import { bootstrapThunk } from "../store/bootstrapThunk";
 import ExitToAppRoundedIcon from "@mui/icons-material/ExitToAppRounded";
 import MonetizationOnRoundedIcon from "@mui/icons-material/MonetizationOnRounded";
 import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
+import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 
 import { Toaster } from "react-hot-toast";
@@ -64,6 +65,7 @@ const navItems = [
   { to: "/", label: "Dashboard", icon: <DashboardRoundedIcon />, color: "#3b82f6" },
   { to: "/contas", label: "Contas", icon: <AccountBalanceRoundedIcon />, color: "#22c55e" },
   { to: "/despesas", label: "Despesas", icon: <PaymentsRoundedIcon />, color: "#f59e0b" },
+  { to: "/receitas", label: "Receitas", icon: <TrendingUpRoundedIcon />, color: "#16a34a" },
   { to: "/lancamentos", label: "Lançamentos", icon: <CreditCardRoundedIcon />, color: "#a855f7" },
   { to: "/faturas", label: "Faturas", icon: <ReceiptLongRoundedIcon />, color: "#ef4444" },
   { to: "/parcelamentos", label: "Parcelamentos", icon: <ViewWeekRoundedIcon />, color: "#06b6d4" },
@@ -384,7 +386,8 @@ export default function Layout({ children }) {
     const isDashboardRoute = location.pathname === "/";
     const isTransactionsRoute = location.pathname.startsWith("/lancamentos");
 
-    if (isDashboardRoute || isTransactionsRoute) {
+    const isRevenuesRoute = location.pathname === "/receitas";
+    if (isDashboardRoute || isTransactionsRoute || isRevenuesRoute) {
       runBootstrap();
     }
   }, [currentUser, isPublicRoute, location.pathname, runBootstrap]);

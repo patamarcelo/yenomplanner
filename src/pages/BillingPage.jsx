@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, FormControlLabel, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import http from '../api/http';
+import { useDispatch } from 'react-redux';
+import { bootstrapThunk } from '../store/bootstrapThunk';
 import { applyFiscalPreset, clearFiscalPreset } from '../utils/fiscalPresets';
 
 const base = '/yenomplanner/billing/';
@@ -12,6 +14,7 @@ const initial = () => ({ idempotency_key: crypto.randomUUID(), competence: today
 const errorText = error => error.response?.data?.detail || error.message || 'Não foi possível concluir. Verifique a conexão e tente novamente.';
 
 export default function BillingPage() {
+  const dispatch = useDispatch();
   const initializedPreset = useRef(false);
   const [tab, setTab] = useState(0);
   const [profile, setProfile] = useState(null);
@@ -188,7 +191,7 @@ export default function BillingPage() {
       {!receivables.length && <Typography color="text.secondary">Nenhum recebível. Ele será criado após a autorização da nota.</Typography>}
       {receivables.map(row => <Paper key={row.id} sx={{ p: 2 }}><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={2}>
         <Box><Typography fontWeight={700}>{row.customer}</Typography><Typography>{money(row.amount_cents)} · Vencimento: {row.due_date}</Typography><Chip size="small" label={row.environment === 'producao' ? 'Produção' : 'Teste'} sx={{ mr: 1 }} /><Chip size="small" label={labels[row.status]} /></Box>
-        {row.status !== 'paid' && <Button variant="outlined" disabled={busy || !payment.account_id} onClick={() => run(async () => { await http.post(base + `receivables/${row.id}/receive/`, payment); setSuccess('Recebimento registrado.'); })}>Registrar recebimento{row.environment === 'restrita' ? ' de teste' : ''}</Button>}
+        {row.status !== 'paid' && <Button variant="outlined" disabled={busy || !payment.account_id} onClick={() => run(async () => { await http.post(base + `receivables/${row.id}/receive/`, payment); setSuccess('Recebimento registrado.'); if (row.environment === 'producao') await dispatch(bootstrapThunk()); })}>Registrar recebimento{row.environment === 'restrita' ? ' de teste' : ''}</Button>}
       </Stack></Paper>)}
     </Stack>}
     {tab === 3 && <Stack spacing={2}>

@@ -686,7 +686,7 @@ export default function NewTransactionModal({ open, onClose }) {
       `;
 
   const headerToggleSx = {
-    borderRadius: 999,
+    borderRadius: "10px",
     overflow: "hidden",
     border: isDark ? `1px solid ${alpha("#ffffff", 0.12)}` : "1px solid rgba(255,255,255,0.14)",
     bgcolor: isDark ? alpha("#ffffff", 0.06) : "rgba(255,255,255,0.36)",
@@ -732,7 +732,7 @@ export default function NewTransactionModal({ open, onClose }) {
     },
     "& .MuiOutlinedInput-root": {
       backgroundColor: fieldBg,
-      borderRadius: 999,
+      borderRadius: "10px",
       color: textPrimary,
       transition: "box-shadow .15s ease, border-color .15s ease, background-color .15s ease",
     },
@@ -775,7 +775,7 @@ export default function NewTransactionModal({ open, onClose }) {
 
   const actionButtonContainedSx = {
     fontWeight: 950,
-    borderRadius: 999,
+    borderRadius: "10px",
     minWidth: isSmDown ? 140 : 170,
     boxShadow: "none",
     bgcolor: primaryBlue,
@@ -788,7 +788,7 @@ export default function NewTransactionModal({ open, onClose }) {
   };
 
   const actionButtonOutlinedSx = {
-    borderRadius: 999,
+    borderRadius: "10px",
     borderColor: alpha(primaryBlue, 0.52),
     color: primaryBlue,
     backgroundColor: isDark ? "transparent" : "#F8FAFF",
@@ -823,7 +823,7 @@ export default function NewTransactionModal({ open, onClose }) {
 
   const chipSx = (active) => ({
     fontWeight: 900,
-    borderRadius: 999,
+    borderRadius: "10px",
     height: 30,
     borderColor: active ? primaryBlue : alpha(textPrimary, 0.26),
     color: active ? "#fff" : textPrimary,
@@ -860,7 +860,7 @@ export default function NewTransactionModal({ open, onClose }) {
       }}
       PaperProps={{
         sx: {
-          borderRadius: isSmDown ? 0 : "24px",
+          borderRadius: isSmDown ? 0 : "14px",
           border: isSmDown
             ? "none"
             : isDark
@@ -929,7 +929,7 @@ export default function NewTransactionModal({ open, onClose }) {
           },
 
           "& .MuiTextField-root .MuiOutlinedInput-root": {
-            borderRadius: 999,
+            borderRadius: "10px",
             backgroundColor: fieldBg,
             transition: "box-shadow .15s ease, border-color .15s ease, background-color .15s ease",
             "&.Mui-focused": {
@@ -938,7 +938,7 @@ export default function NewTransactionModal({ open, onClose }) {
           },
 
           "& .MuiAutocomplete-inputRoot": {
-            borderRadius: 999,
+            borderRadius: "10px",
           },
 
           "& .MuiFormHelperText-root": {
@@ -1291,7 +1291,7 @@ export default function NewTransactionModal({ open, onClose }) {
                   sx={{
                     fontWeight: 950,
                     textTransform: "none",
-                    borderRadius: 999,
+                    borderRadius: "10px",
                     color: primaryBlue,
                   }}
                   endIcon={showInstallmentsPreview ? <ExpandLessRoundedIcon /> : <ExpandMoreRoundedIcon />}
