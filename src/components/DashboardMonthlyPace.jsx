@@ -35,7 +35,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  LineChart,
   ComposedChart,
   Line,
   Legend,
@@ -509,6 +508,7 @@ export default function DashboardMonthlyPace({
   const [selectedCategoryKey, setSelectedCategoryKey] = useState("");
   const [categorySortBy, setCategorySortBy] = useState("baseline");
   const [showDailyBars, setShowDailyBars] = useState(true);
+  const [showCategoryDailyBars, setShowCategoryDailyBars] = useState(true);
   const [daySelection, setDaySelection] = useState(null);
 
   useEffect(() => {
@@ -599,6 +599,7 @@ export default function DashboardMonthlyPace({
         merchant: String(t?.merchant || t?.loja || ""),
         description: String(t?.description || t?.descricao || ""),
         category: catInfo.name,
+        categoryKey: catInfo.key,
         amount,
         installment: kindBucket === "installment",
       });
@@ -900,6 +901,8 @@ export default function DashboardMonthlyPace({
         const item = {
           day,
           atual: monthlySeriesValue(row.byMonth?.[month]?.days, day, lastDayByMonth.get(month), "cumulative"),
+          gastoDia: monthlySeriesValue(row.byMonth?.[month]?.days, day, lastDayByMonth.get(month), "value"),
+          dailyCount: day <= lastDayByMonth.get(month) ? (dailyDetails.get(day) || []).filter(detail => detail.categoryKey === row.key).length : null,
         };
 
         comparisonRows.forEach((comparison) => {
@@ -1003,25 +1006,33 @@ export default function DashboardMonthlyPace({
     return buildNiceTicks(Math.max(0, ...values), 6);
   }, [analysis.lineData]);
   const dailyScale = useMemo(() => buildNiceTicks(Math.max(0, ...(analysis.lineData || []).map(row => row.gastoDia || 0)), 4), [analysis.lineData]);
-  const selectedDay = daySelection?.month === month && daySelection?.mode === mode
-    ? analysis.lineData?.find(row => row.day === daySelection.day && row.gastoDia > 0) : null;
-  const selectedDayDetails = selectedDay ? (analysis.dailyDetails?.get(selectedDay.day) || []) : [];
+  const categorySelectionKey = daySelection?.categoryKey ?? null;
+  const selectionIsCurrent = daySelection?.month === month && daySelection?.mode === mode &&
+    (categorySelectionKey === null || categorySelectionKey === selectedCategory?.key);
+  const selectionData = categorySelectionKey === null ? analysis.lineData : selectedCategoryLineData;
+  const selectedDay = selectionIsCurrent
+    ? selectionData?.find(row => row.day === daySelection.day && row.gastoDia > 0) : null;
+  const selectedDayDetails = selectedDay ? (analysis.dailyDetails?.get(selectedDay.day) || [])
+    .filter(row => categorySelectionKey === null || row.categoryKey === categorySelectionKey) : [];
   const spendingDays = (analysis.lineData || []).filter(row => row.gastoDia > 0);
-  const selectDay = value => {
+  const categorySpendingDays = selectedCategoryLineData.filter(row => row.gastoDia > 0);
+  const selectDay = (value, categoryKey = null) => {
     const day = Number(value);
-    if (analysis.lineData?.some(row => row.day === day && row.gastoDia > 0)) {
-      setDaySelection({ month, mode, day });
+    const data = categoryKey === null ? analysis.lineData : analysis.categoryLineDataByKey?.[categoryKey];
+    if (data?.some(row => row.day === day && row.gastoDia > 0)) {
+      setDaySelection({ month, mode, day, categoryKey });
     }
   };
 
   const selectedCategoryLineScale = useMemo(() => {
     const values = (selectedCategoryLineData || []).flatMap((item) =>
       Object.entries(item || {})
-        .filter(([key]) => key !== "day")
+        .filter(([key]) => key === "atual" || key.startsWith("comp_"))
         .map(([, value]) => Number(value || 0))
     );
     return buildNiceTicks(Math.max(0, ...values), 6);
   }, [selectedCategoryLineData]);
+  const categoryDailyScale = useMemo(() => buildNiceTicks(Math.max(0, ...selectedCategoryLineData.map(row => row.gastoDia || 0)), 4), [selectedCategoryLineData]);
 
 
   const modeLabel = mode === "purchase" ? "compra consolidada" : "fatura/competência";
@@ -1648,9 +1659,20 @@ export default function DashboardMonthlyPace({
                   ) : null}
                 </Stack>
 
+                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} flexWrap="wrap">
+                  <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+                    {showCategoryDailyBars ? "Barras: gastos da categoria em " + analysis.currentMonthLabel + " (eixo direito). " : ""}
+                    Clique ou toque em um dia com gastos para detalhar.
+                  </Typography>
+                  <Button size="small" variant={showCategoryDailyBars ? "outlined" : "text"}
+                    aria-pressed={showCategoryDailyBars} onClick={() => setShowCategoryDailyBars(value => !value)}
+                    sx={{ fontSize: 11, textTransform: "none", borderRadius: "6px", whiteSpace: "nowrap" }}>
+                    {showCategoryDailyBars ? "Ocultar barras" : "Mostrar barras"}
+                  </Button>
+                </Stack>
                 <Box sx={{ width: "100%", height: 385 }}>
                   <ResponsiveContainer>
-                    <LineChart data={selectedCategoryLineData}>
+                    <ComposedChart data={selectedCategoryLineData} onClick={state => selectDay(state?.activeLabel, selectedCategory?.key)}>
                       <CartesianGrid
                         strokeDasharray="4 4"
                         vertical={false}
@@ -1663,6 +1685,7 @@ export default function DashboardMonthlyPace({
                         tickLine={false}
                       />
                       <YAxis
+                        yAxisId="accumulated"
                         domain={[0, selectedCategoryLineScale.domainMax]}
                         ticks={selectedCategoryLineScale.ticks}
                         axisLine={false}
@@ -1671,29 +1694,48 @@ export default function DashboardMonthlyPace({
                         tick={{ fontSize: 11, fill: theme.palette.text.secondary, fontWeight: 800 }}
                         tickFormatter={(v) => formatAxisMoneyShort(v)}
                       />
-                      <Tooltip content={<MonthlyComparisonTooltip money={money} month={month} showTotal />} />
+                      {showCategoryDailyBars && <YAxis yAxisId="daily" orientation="right"
+                        domain={[0, categoryDailyScale.domainMax]} ticks={categoryDailyScale.ticks}
+                        axisLine={false} tickLine={false} width={58}
+                        tick={{ fontSize: 10, fill: theme.palette.info.main }}
+                        tickFormatter={formatAxisMoneyShort}
+                      />}
+                      <Tooltip content={<MonthlyComparisonTooltip money={money} month={month} showTotal showDailyDetail />} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <ReferenceLine
+                        yAxisId="accumulated"
                         x={analysis.cutoffDay}
                         stroke={alpha(theme.palette.text.secondary, 0.38)}
                         strokeDasharray="4 4"
                       />
+                      {showCategoryDailyBars && <Bar yAxisId="daily" dataKey="gastoDia"
+                        name={`Gasto diário · ${analysis.currentMonthLabel}`}
+                        fill={alpha(theme.palette.info.main, 0.32)} maxBarSize={14}
+                        radius={[2, 2, 0, 0]} isAnimationActive={false}
+                        onClick={entry => selectDay(entry?.payload?.day ?? entry?.day, selectedCategory?.key)} cursor="pointer"
+                      />}
                       <Line
+                        yAxisId="accumulated"
                         type="monotone"
                         connectNulls={false}
                         dataKey="atual"
-                        name="Mês atual"
+                        name="Mês selecionado"
                         stroke={selectedCategory?.color || theme.palette.error.main}
                         strokeWidth={3}
-                        dot={false}
+                        dot={({ cx, cy, payload, index }) => payload?.gastoDia > 0 && Number.isFinite(cx) && Number.isFinite(cy)
+                          ? <circle key={`category-daily-dot-${index}`} cx={cx} cy={cy} r={3}
+                              fill={selectedCategory?.color || theme.palette.error.main} stroke={theme.palette.background.paper} strokeWidth={1}
+                              style={{ cursor: "pointer" }} onClick={() => selectDay(payload.day, selectedCategory?.key)} />
+                          : <g key={`category-daily-dot-${index}`} />}
                         activeDot={{ r: 5 }}
                       />
 
                       {analysis.comparisonRows.map((row, idx) => (
                         <Line
                           key={row.key}
+                          yAxisId="accumulated"
                           type="monotone"
-                        connectNulls={false}
+                          connectNulls={false}
                           dataKey={row.key}
                           name={row.label}
                           stroke={comparisonLinePalette[idx % comparisonLinePalette.length]}
@@ -1702,9 +1744,17 @@ export default function DashboardMonthlyPace({
                           dot={false}
                         />
                       ))}
-                    </LineChart>
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </Box>
+                {categorySpendingDays.length > 0 && <TextField select size="small" label="Detalhar gastos da categoria" value=""
+                  onChange={event => selectDay(event.target.value, selectedCategory?.key)}
+                  sx={{ alignSelf: "flex-start", minWidth: 185, maxWidth: "100%" }}>
+                  <MenuItem value="" disabled>Selecione o dia</MenuItem>
+                  {categorySpendingDays.map(row => <MenuItem key={row.day} value={row.day}>
+                    Dia {String(row.day).padStart(2, "0")} · {money(row.gastoDia)}
+                  </MenuItem>)}
+                </TextField>}
               </Stack>
             </Box>
           </Box>
@@ -1713,6 +1763,7 @@ export default function DashboardMonthlyPace({
             slotProps={{ paper: { sx: { borderRadius: "12px" } } }}>
             <DialogTitle sx={{ fontWeight: 800 }}>
               Gastos de {String(selectedDay?.day || "").padStart(2, "0")}/{String(month || "").slice(5, 7)}/{String(month || "").slice(0, 4)}
+              {categorySelectionKey !== null && selectedCategory && <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Categoria: {selectedCategory.name}</Typography>}
             </DialogTitle>
             <DialogContent dividers>
               <Stack spacing={2}>
