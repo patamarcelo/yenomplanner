@@ -31,7 +31,7 @@ import { computeInvoiceMonthFromPurchase, ymFromDate } from "../utils/BillingDat
 import { formatMonthBR } from "../utils/dateBR";
 
 import { createTransactionThunk, selectTransactionsUi } from "../store/transactionsSlice";
-import { selectCategories } from "../store/categoriesSlice";
+import { fetchCategoriesThunk, selectCategories, selectCategoriesStatus } from "../store/categoriesSlice";
 
 import buildTxnHistoryIndex from "./transactions/buildTxnHistoryIndex";
 import CategoryOption from "./categories/CategoryOption.jsx";
@@ -166,6 +166,17 @@ export default function NewTransactionModal({ open, onClose }) {
   const apiError = useSelector((s) => s.transactions?.error || "");
   const rowsFromStore = useSelector(selectTransactionsUi);
   const categories = useSelector(selectCategories) || [];
+  const categoriesStatus = useSelector(selectCategoriesStatus);
+  const bootstrapStatus = useSelector((s) => s.bootstrap?.status || "idle");
+  const categoriesLoading = categoriesStatus === "idle" || categoriesStatus === "loading";
+
+  // Normally bootstrap supplies the categories. Fall back to the dedicated
+  // endpoint when the modal is opened without a populated category slice.
+  useEffect(() => {
+    if (open && categoriesStatus === "idle" && bootstrapStatus !== "loading") {
+      dispatch(fetchCategoriesThunk());
+    }
+  }, [open, categoriesStatus, bootstrapStatus, dispatch]);
 
   // ✅ history rows só como array estável
   const historyRows = useMemo(
@@ -744,6 +755,24 @@ export default function NewTransactionModal({ open, onClose }) {
     },
   };
 
+  const categoryAmountInputSx = {
+    ...inputSx,
+    "& .MuiOutlinedInput-root": {
+      ...inputSx["& .MuiOutlinedInput-root"],
+      height: 44,
+      boxSizing: "border-box",
+    },
+    "& .MuiAutocomplete-inputRoot.MuiOutlinedInput-root": {
+      paddingTop: 0,
+      paddingBottom: 0,
+      alignItems: "center",
+    },
+    "& .MuiAutocomplete-inputRoot.MuiOutlinedInput-root .MuiAutocomplete-input": {
+      paddingTop: 0,
+      paddingBottom: 0,
+    },
+  };
+
   const actionButtonContainedSx = {
     fontWeight: 950,
     borderRadius: 999,
@@ -1070,28 +1099,30 @@ export default function NewTransactionModal({ open, onClose }) {
             display: "grid",
             gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
             gap: { xs: 5.1, sm: 2 },
+            alignItems: "start",
           }}>
             <Autocomplete
-              disablePortal
               fullWidth
-              options={categories || []}
+              options={categories}
               value={selectedCategory || null}
               disabled={saving}
+              loading={categoriesLoading}
+              loadingText="Carregando categorias..."
+              noOptionsText={categoriesStatus === "failed" ? "Não foi possível carregar. Reabra a lista para tentar novamente." : "Nenhuma categoria encontrada."}
+              onOpen={() => {
+                if (categoriesStatus === "failed") dispatch(fetchCategoriesThunk());
+              }}
               slotProps={{
                 popper: {
-                  placement: "top-start",
+                  placement: "bottom-start",
+                  sx: { zIndex: theme.zIndex.modal + 1 },
                   modifiers: [
-                    {
-                      name: "flip",
-                      enabled: false,
-                    },
+                    { name: "flip", enabled: true, options: { fallbackPlacements: ["top-start"] } },
+                    { name: "preventOverflow", options: { padding: 8 } },
                   ],
                 },
-              }}
-              ListboxProps={{
-                style: {
-                  maxHeight: 260,
-                  overflow: "auto",
+                listbox: {
+                  sx: { maxHeight: "min(260px, 45dvh)", overflowY: "auto", WebkitOverflowScrolling: "touch" },
                 },
               }}
               isOptionEqualToValue={(opt, val) =>
@@ -1114,7 +1145,7 @@ export default function NewTransactionModal({ open, onClose }) {
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  sx={inputSx}
+                  sx={categoryAmountInputSx}
                   label="Categoria"
                   placeholder="Digite para buscar"
                   fullWidth
@@ -1124,7 +1155,7 @@ export default function NewTransactionModal({ open, onClose }) {
 
             <Stack spacing={1} sx={{ minWidth: 0 }}>
               <TextField
-                sx={inputSx}
+                sx={categoryAmountInputSx}
                 label="Valor (R$)"
                 value={amount}
                 onChange={(e) => setAmount(sanitizeBrlInput(e.target.value))}
