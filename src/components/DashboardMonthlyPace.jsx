@@ -31,6 +31,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -228,7 +229,7 @@ function MiniKpi({ icon: Icon, label, value, helper, tone = "primary" }) {
   );
 }
 
-function ChartTooltip({ active, payload, label, money }) {
+function ChartTooltip({ active, payload, label, money, selectedMonthColor, selectedMonthDailyColor }) {
   if (!active || !payload?.length) return null;
 
   return (
@@ -261,7 +262,9 @@ function ChartTooltip({ active, payload, label, money }) {
                   width: 8,
                   height: 8,
                   borderRadius: 999,
-                  background: item.color,
+                  background: item.payload?.tipo === "current" && selectedMonthColor
+                    ? (item.dataKey === "fechado" ? selectedMonthDailyColor : selectedMonthColor)
+                    : item.color,
                   flexShrink: 0,
                 }}
               />
@@ -540,6 +543,11 @@ export default function DashboardMonthlyPace({
     if (!value) return;
     setCategorySortBy(value);
   };
+
+  // Reserve a single semantic color for the selected month, independent of category
+  // and comparison depth. The theme keeps the shade appropriate to light/dark mode.
+  const selectedMonthColor = theme.palette.error.main;
+  const selectedMonthDailyColor = alpha(selectedMonthColor, 0.32);
 
   const comparisonLinePalette = useMemo(
     () => [
@@ -1212,7 +1220,7 @@ export default function DashboardMonthlyPace({
                         tick={{ fontSize: 11, fill: theme.palette.text.secondary, fontWeight: 800 }}
                         tickFormatter={(v) => formatAxisMoneyShort(v)}
                       />
-                      <Tooltip content={<ChartTooltip money={money} />} />
+                      <Tooltip content={<ChartTooltip money={money} selectedMonthColor={selectedMonthColor} selectedMonthDailyColor={selectedMonthDailyColor} />} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Bar
                         dataKey="fechado"
@@ -1220,6 +1228,8 @@ export default function DashboardMonthlyPace({
                         radius={[6, 6, 0, 0]}
                         fill={alpha(theme.palette.grey[500], 0.24)}
                       >
+                        {analysis.barData.map(row => <Cell key={row.key}
+                          fill={row.tipo === "current" ? selectedMonthDailyColor : alpha(theme.palette.grey[500], 0.24)} />)}
                         <LabelList
                           dataKey="fechado"
                           position="top"
@@ -1239,6 +1249,8 @@ export default function DashboardMonthlyPace({
                         radius={[6, 6, 0, 0]}
                         fill={theme.palette.warning.main}
                       >
+                        {analysis.barData.map(row => <Cell key={row.key}
+                          fill={row.tipo === "current" ? selectedMonthColor : theme.palette.warning.main} />)}
                         <LabelList
                           dataKey="ateHoje"
                           position="top"
@@ -1312,7 +1324,7 @@ export default function DashboardMonthlyPace({
                       {showDailyBars && <YAxis yAxisId="daily" orientation="right"
                         domain={[0, dailyScale.domainMax]} ticks={dailyScale.ticks}
                         axisLine={false} tickLine={false} width={58}
-                        tick={{ fontSize: 10, fill: theme.palette.info.main }}
+                        tick={{ fontSize: 10, fill: selectedMonthColor }}
                         tickFormatter={formatAxisMoneyShort}
                       />}
                       <Tooltip content={<MonthlyComparisonTooltip money={money} month={month} showDailyDetail />} />
@@ -1325,7 +1337,7 @@ export default function DashboardMonthlyPace({
                       />
                       {showDailyBars && <Bar yAxisId="daily" dataKey="gastoDia"
                         name={`Gasto diário · ${analysis.currentMonthLabel}`}
-                        fill={alpha(theme.palette.info.main, 0.32)} maxBarSize={14}
+                        fill={selectedMonthDailyColor} maxBarSize={14}
                         radius={[2, 2, 0, 0]} isAnimationActive={false}
                         onClick={entry => selectDay(entry?.payload?.day ?? entry?.day)} cursor="pointer"
                       />}
@@ -1335,10 +1347,10 @@ export default function DashboardMonthlyPace({
                         connectNulls={false}
                         dataKey="atual"
                         name="Mês selecionado"
-                        stroke={theme.palette.error.main}
+                        stroke={selectedMonthColor}
                         strokeWidth={3}
                         dot={({ cx, cy, payload, index }) => payload?.gastoDia > 0 && Number.isFinite(cx) && Number.isFinite(cy)
-                          ? <circle key={`daily-dot-${index}`} cx={cx} cy={cy} r={3} fill={theme.palette.error.main} stroke={theme.palette.background.paper} strokeWidth={1} style={{ cursor: "pointer" }} onClick={() => selectDay(payload.day)} />
+                          ? <circle key={`daily-dot-${index}`} cx={cx} cy={cy} r={3} fill={selectedMonthColor} stroke={theme.palette.background.paper} strokeWidth={1} style={{ cursor: "pointer" }} onClick={() => selectDay(payload.day)} />
                           : <g key={`daily-dot-${index}`} />}
                         activeDot={{ r: 5 }}
                       />
@@ -1697,7 +1709,7 @@ export default function DashboardMonthlyPace({
                       {showCategoryDailyBars && <YAxis yAxisId="daily" orientation="right"
                         domain={[0, categoryDailyScale.domainMax]} ticks={categoryDailyScale.ticks}
                         axisLine={false} tickLine={false} width={58}
-                        tick={{ fontSize: 10, fill: theme.palette.info.main }}
+                        tick={{ fontSize: 10, fill: selectedMonthColor }}
                         tickFormatter={formatAxisMoneyShort}
                       />}
                       <Tooltip content={<MonthlyComparisonTooltip money={money} month={month} showTotal showDailyDetail />} />
@@ -1710,7 +1722,7 @@ export default function DashboardMonthlyPace({
                       />
                       {showCategoryDailyBars && <Bar yAxisId="daily" dataKey="gastoDia"
                         name={`Gasto diário · ${analysis.currentMonthLabel}`}
-                        fill={alpha(theme.palette.info.main, 0.32)} maxBarSize={14}
+                        fill={selectedMonthDailyColor} maxBarSize={14}
                         radius={[2, 2, 0, 0]} isAnimationActive={false}
                         onClick={entry => selectDay(entry?.payload?.day ?? entry?.day, selectedCategory?.key)} cursor="pointer"
                       />}
@@ -1720,11 +1732,11 @@ export default function DashboardMonthlyPace({
                         connectNulls={false}
                         dataKey="atual"
                         name="Mês selecionado"
-                        stroke={selectedCategory?.color || theme.palette.error.main}
+                        stroke={selectedMonthColor}
                         strokeWidth={3}
                         dot={({ cx, cy, payload, index }) => payload?.gastoDia > 0 && Number.isFinite(cx) && Number.isFinite(cy)
                           ? <circle key={`category-daily-dot-${index}`} cx={cx} cy={cy} r={3}
-                              fill={selectedCategory?.color || theme.palette.error.main} stroke={theme.palette.background.paper} strokeWidth={1}
+                              fill={selectedMonthColor} stroke={theme.palette.background.paper} strokeWidth={1}
                               style={{ cursor: "pointer" }} onClick={() => selectDay(payload.day, selectedCategory?.key)} />
                           : <g key={`category-daily-dot-${index}`} />}
                         activeDot={{ r: 5 }}
