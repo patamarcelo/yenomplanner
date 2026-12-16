@@ -3,9 +3,10 @@ import { Box, Divider, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { buildMonthlyTooltipComparison, isTooltipToday } from '../utils/monthlyTooltipComparison.js';
 
-export default function MonthlyComparisonTooltip({ active, payload, label, money, month, showTotal = false }) {
+export default function MonthlyComparisonTooltip({ active, payload, label, money, month, showTotal = false, showDailyDetail = false }) {
   if (!active) return null;
-  const { rows, average, total, maximum } = buildMonthlyTooltipComparison(payload);
+  const dailyRow = payload?.find(item => item.dataKey === 'atual')?.payload || payload?.find(item => item.dataKey === 'gastoDia')?.payload;
+  const { rows, average, total, maximum } = buildMonthlyTooltipComparison((payload || []).filter(item => item.dataKey !== 'gastoDia'));
   if (!rows.length) return null;
   const rotateValues = rows.length > 4;
   const today = isTooltipToday(month, label);
@@ -27,6 +28,15 @@ export default function MonthlyComparisonTooltip({ active, payload, label, money
           borderRadius: 1, px: 0.8, py: 0.2, fontSize: 10, fontWeight: 900,
         })}>HOJE</Box>}
       </Stack>
+      {showDailyDetail && dailyRow && <Box sx={{ my: 0.8, py: 0.7, px: 0.9, bgcolor: (theme) => alpha(theme.palette.info.main, 0.09), borderRadius: "5px" }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+          <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Gasto do dia · {String(month || "").slice(5, 7)}/{String(month || "").slice(0, 4)}</Typography>
+          <Typography sx={{ fontSize: 13, fontWeight: 900 }}>{money(dailyRow.gastoDia || 0)}</Typography>
+        </Stack>
+        <Typography sx={{ fontSize: 10, color: 'text.secondary' }}>
+          {dailyRow.dailyCount || 0} lançamento(s){dailyRow.gastoDia > 0 ? ' · Clique para detalhar' : ''}
+        </Typography>
+      </Box>}
       <Typography sx={{ fontSize: 10, color: 'text.secondary' }}>Do mais antigo ao mais recente</Typography>
       <Box sx={{ pt: rotateValues ? 11 : 2.8, mt: 0.7 }}>
         <Box sx={{ position: 'relative', height: 96, borderBottom: '1px solid', borderColor: 'divider' }}>
