@@ -549,9 +549,7 @@ export default function Dashboard() {
   const txStatus = useSelector((s) => s.transactions.status);
   const bootstrapStatus = useSelector((s) => s.bootstrap?.status || "idle");
 
-  const isBootLoading = bootstrapStatus === "loading";
-  const isBootIdle = bootstrapStatus === "idle";
-  const isInitialLoading = (isBootLoading || isBootIdle) && !month;
+  const dataReady = useSelector((s) => Boolean(s.bootstrap.lastLoadedAt));
 
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showAllCards, setShowAllCards] = useState(false);
@@ -1222,7 +1220,7 @@ export default function Dashboard() {
     month,
   });
 
-  if ((isBootLoading || isBootIdle || isInitialLoading) && !hasAnyData) {
+  if (!dataReady) {
     return <Spinner status="loading" />;
   }
 
@@ -1235,11 +1233,6 @@ export default function Dashboard() {
 
   return (
     <Stack spacing={2.25} sx={{ width: "100%" }}>
-      {isBootLoading && hasAnyData ? (
-        <Box sx={{ width: "100%" }}>
-          <LinearProgress />
-        </Box>
-      ) : null}
 
       <Box
         sx={{
@@ -1675,7 +1668,7 @@ export default function Dashboard() {
           money={money}
           cardBg={cardBg}
           categoriesById={categoriesById}
-          loading={isBootLoading || txStatus === "loading"}
+          loading={!dataReady}
           isExcluded={(t) => {
             const billId = String(t?.billId ?? t?.bill_id ?? "").trim();
             if (billId) return true;

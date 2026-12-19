@@ -6,18 +6,8 @@ export async function signup(payload) {
 }
 
 export async function login(payload) {
-  console.log("[LOGIN] baseURL:", api.defaults.baseURL);
-  console.log("[LOGIN] payload recebido:", payload);
-
-  try {
-    const { data } = await api.post("usuario/auth/login/", payload);
-    console.log("[LOGIN] OK:", data);
-    return data;
-  } catch (err) {
-    console.log("[LOGIN] ERRO status:", err?.response?.status);
-    console.log("[LOGIN] ERRO data:", err?.response?.data);
-    throw err;
-  }
+  const { data } = await api.post("usuario/auth/login/", payload);
+  return data;
 }
 
 export async function fetchMe() {

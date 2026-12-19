@@ -168,15 +168,16 @@ export default function NewTransactionModal({ open, onClose }) {
   const categories = useSelector(selectCategories) || [];
   const categoriesStatus = useSelector(selectCategoriesStatus);
   const bootstrapStatus = useSelector((s) => s.bootstrap?.status || "idle");
-  const categoriesLoading = categoriesStatus === "idle" || categoriesStatus === "loading";
+  const categoriesLoaded = useSelector((s) => s.bootstrap.loaded.categories);
+  const categoriesLoading = !categoriesLoaded && (categoriesStatus === "idle" || categoriesStatus === "loading");
 
   // Normally bootstrap supplies the categories. Fall back to the dedicated
   // endpoint when the modal is opened without a populated category slice.
   useEffect(() => {
-    if (open && categoriesStatus === "idle" && bootstrapStatus !== "loading") {
+    if (open && !categoriesLoaded && categoriesStatus === "idle" && bootstrapStatus !== "loading") {
       dispatch(fetchCategoriesThunk());
     }
-  }, [open, categoriesStatus, bootstrapStatus, dispatch]);
+  }, [open, categoriesLoaded, categoriesStatus, bootstrapStatus, dispatch]);
 
   // ✅ history rows só como array estável
   const historyRows = useMemo(
@@ -416,6 +417,8 @@ export default function NewTransactionModal({ open, onClose }) {
     if (!loja) return "Preencha a Loja.";
     if (!desc) return "Preencha a Descrição.";
     if (!Number.isFinite(v) || v <= 0) return "Informe um valor válido.";
+
+    if (accountId && (!selectedAccount || !selectedAccount.active)) return "A conta selecionada não está mais disponível. Selecione outra.";
 
     if ((status === "confirmed" || status === "paid") && !accountId) {
       return "Para Confirmado/Pago, selecione uma Conta/Cartão (ou use Previsto).";

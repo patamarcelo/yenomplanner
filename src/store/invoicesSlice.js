@@ -8,7 +8,7 @@ export const fetchInvoicesThunk = createAsyncThunk("invoices/fetchAll", async (_
     } catch (e) {
         return rejectWithValue(e?.response?.data || { detail: "Erro ao listar faturas" });
     }
-});
+}, { condition: (_, { getState }) => !!getState().user.token && getState().invoices.status !== "loading" });
 
 export const closeInvoiceThunk = createAsyncThunk("invoices/close", async (payload, { rejectWithValue }) => {
     try {

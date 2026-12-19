@@ -40,14 +40,12 @@ import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 
 import {
-  fetchAllTransactionsThunk,
   selectTransactionsUi,
   selectTransactionsApi,
   selectTransactionsStatus,
 } from "../store/transactionsSlice";
 
 import {
-  fetchAccountsThunk,
   selectAccounts,
   createAccountThunk,
   updateAccountThunk,
@@ -817,6 +815,7 @@ function AccountActions({ account, onEdit, onCopyBankData, dispatch }) {
           size="small"
           variant="outlined"
           startIcon={<ContentCopyRoundedIcon />}
+          disabled={account.detailsUnavailable}
           onClick={() => onCopyBankData(account)}
           fullWidth
         >
@@ -828,14 +827,14 @@ function AccountActions({ account, onEdit, onCopyBankData, dispatch }) {
         size="small"
         variant="outlined"
         onClick={() =>
-          dispatch(updateAccountThunk({ id: account.id, patch: { ...account, active: !safeActive(account) } }))
+          dispatch(updateAccountThunk({ id: account.id, patch: { active: !safeActive(account) } }))
         }
         fullWidth
       >
         {safeActive(account) ? "Desativar" : "Ativar"}
       </Button>
 
-      <Button size="small" variant="outlined" onClick={() => onEdit(account)} fullWidth>
+      <Button size="small" variant="outlined" disabled={account.detailsUnavailable} onClick={() => onEdit(account)} fullWidth>
         Editar
       </Button>
 
@@ -897,10 +896,6 @@ export default function AccountsPage() {
     setToast((prev) => ({ ...prev, open: false }));
   }
 
-  useEffect(() => {
-    dispatch(fetchAccountsThunk());
-    dispatch(fetchAllTransactionsThunk());
-  }, [dispatch]);
 
   const [openNew, setOpenNew] = useState(false);
   const [editAcc, setEditAcc] = useState(null);
@@ -1180,7 +1175,7 @@ export default function AccountsPage() {
                                 overflowX: "auto",
                               }}
                             >
-                              {a.shareText || buildBankShareText(a)}
+                              {a.detailsUnavailable ? "Dados bancários disponíveis após a sincronização." : a.shareText || buildBankShareText(a)}
                             </Box>
                           </Stack>
                         </AccordionDetails>

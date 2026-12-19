@@ -203,7 +203,7 @@ export const createTransactionThunk = createAsyncThunk(
 export const fetchAllTransactionsThunk = createAsyncThunk("transactions/fetchAll", async () => {
     const data = await listTransactions();
     return Array.isArray(data) ? data : [];
-});
+}, { condition: (_, { getState }) => !!getState().user.token && getState().transactions.status !== "loading" });
 
 export const patchTransactionThunk = createAsyncThunk(
     "transactions/patch",
@@ -269,7 +269,9 @@ const transactionsSlice = createSlice({
             s.error = "";
         });
         b.addCase(createTransactionThunk.fulfilled, (s, a) => {
-            s.items.unshift(a.payload);
+            const idx = s.items.findIndex((item) => item.id === a.payload.id);
+            if (idx >= 0) s.items[idx] = a.payload;
+            else s.items.unshift(a.payload);
         });
         b.addCase(createTransactionThunk.rejected, (s, a) => {
             s.error = a.payload?.detail || "Erro ao criar transação";

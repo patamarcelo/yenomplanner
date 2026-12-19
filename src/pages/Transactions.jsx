@@ -1,12 +1,11 @@
 // src/pages/Transactions.jsx
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Stack, Typography } from "@mui/material";
 
 import TransactionsGrid from "../components/TransactionsGrid";
 import { setMonth } from "../store/financeSlice";
 import {
-  fetchAllTransactionsThunk,
   selectTransactionsUi,
   selectTransactionsStatus,
   selectTransactionsError,
@@ -21,12 +20,7 @@ export default function Transactions() {
 
   const month = useSelector((s) => s.finance?.month || "");
 
-  useEffect(() => {
-    // ✅ evita refetch ao navegar entre telas
-    if (status === "loading") return;
-    if (status === "succeeded") return;
-    dispatch(fetchAllTransactionsThunk());
-  }, [dispatch, status]);
+  const loaded = useSelector((s) => s.bootstrap.loaded.transactions);
 
   const all = useMemo(() => {
     const list = Array.isArray(rows) ? rows : [];
@@ -57,7 +51,7 @@ export default function Transactions() {
       <TransactionsGrid
         rows={all}
         month={month}
-        status={status}
+        status={loaded && status === "loading" ? "succeeded" : status}
         onMonthFilterChange={(v) => {
           // grid emite "ALL" quando seleciona todos
           dispatch(setMonth(v === "ALL" ? "" : v));

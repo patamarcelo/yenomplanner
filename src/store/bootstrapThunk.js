@@ -1,59 +1,44 @@
-// src/store/bootstrapThunk.js
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { fetchBootstrap } from "../api/bootstrapApi";
-
-import { setAccountsFromBootstrap } from "./accountsSlice";
-import { setTransactionsFromBootstrap } from "./transactionsSlice";
-import { setBillsFromBootstrap } from "./billsSlice";
-import { setCategoriesFromBootstrap } from "./categoriesSlice";
-import { setInvoicesFromBootstrap } from "./invoicesSlice";
+import { listInvoices } from "../api/invoicesApi";
 import { mapAccountFromApi } from "../api/accountsApi";
 import { mapBillFromApi } from "../api/billsApi";
-
+import { mapCategoryFromApi } from "../api/categoriesApi";
 
 export const bootstrapThunk = createAsyncThunk(
-    "bootstrap/load",
-    async (_, { dispatch, rejectWithValue }) => {
-        try {
-            const data = await fetchBootstrap();
-
-            if (data?.accounts) {
-                dispatch(setAccountsFromBootstrap((data.accounts || []).map(mapAccountFromApi)));
-            }
-
-            if (data?.transactions) {
-                dispatch(setTransactionsFromBootstrap(data.transactions));
-            }
-
-            if (data?.bills) {
-                dispatch(setBillsFromBootstrap((data.bills || []).map(mapBillFromApi)));
-            }
-
-            if (data?.categories) {
-                dispatch(setCategoriesFromBootstrap(data.categories));
-            }
-
-            if (data?.invoices) {
-                dispatch(setInvoicesFromBootstrap(data.invoices || []));
-            }
-
-            return {
-                ok: true,
-                counts: {
-                    accounts: Array.isArray(data?.accounts) ? data.accounts.length : 0,
-                    transactions: Array.isArray(data?.transactions) ? data.transactions.length : 0,
-                    bills: Array.isArray(data?.bills) ? data.bills.length : 0,
-                    categories: Array.isArray(data?.categories) ? data.categories.length : 0,
-                    invoices: Array.isArray(data?.invoices) ? data.invoices.length : 0,
-                },
-            };
-        } catch (error) {
-            return rejectWithValue(
-                error?.response?.data?.detail ||
-                error?.response?.data?.message ||
-                error?.message ||
-                "Erro ao carregar bootstrap"
-            );
-        }
+  "bootstrap/load",
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      // /bootstrap only contains the 24 newest invoices. Preserve the complete
+      // invoice history once the dedicated invoice screen has requested it.
+      const invoicesComplete = getState().bootstrap.invoicesComplete;
+      const [data, fullInvoices] = await Promise.all([
+        fetchBootstrap(),
+        invoicesComplete ? listInvoices() : Promise.resolve(null),
+      ]);
+      for (const name of ["accounts", "transactions", "bills", "categories", "invoices"]) {
+        if (!Array.isArray(data?.[name])) throw new Error("Resposta incompleta do bootstrap");
+      }
+      return {
+        accounts: data.accounts.map(mapAccountFromApi),
+        transactions: data.transactions,
+        bills: data.bills.map(mapBillFromApi),
+        categories: data.categories.map(mapCategoryFromApi),
+        invoices: fullInvoices ?? data.invoices,
+        invoicesComplete,
+        loadedAt: Date.now(),
+      };
+    } catch (error) {
+      return rejectWithValue(
+        error?.response?.data?.detail || error?.response?.data?.message ||
+        error?.message || "Erro ao carregar bootstrap"
+      );
     }
+  },
+  {
+    condition: (_, { getState }) => {
+      const state = getState();
+      return Boolean(state.user?.token && state.user?.user && state.bootstrap.status !== "loading");
+    },
+  }
 );
