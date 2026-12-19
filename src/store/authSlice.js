@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { signup, login, fetchMe, requestPasswordReset } from "../api/authApi";
 
-const TOKEN_KEY = "authToken";
+import { getAuthToken } from "./sessionToken";
 
 function extractUserFromPayload(data) {
   if (!data) return null;
@@ -31,33 +31,35 @@ function extractUserFromPayload(data) {
 }
 
 export const signupThunk = createAsyncThunk("auth/signup", async (payload) => {
-  const data = await signup(payload);
-  if (data?.token) localStorage.setItem(TOKEN_KEY, data.token);
-  return data;
+  return signup(payload);
 });
 
 export const loginThunk = createAsyncThunk("auth/login", async (payload) => {
-  const data = await login(payload);
-  if (data?.token) localStorage.setItem(TOKEN_KEY, data.token);
-  return data;
+  return login(payload);
 });
 
 export const meThunk = createAsyncThunk(
   "auth/me",
   async (_, { getState, rejectWithValue }) => {
     const state = getState();
-    const token = state?.user?.token || localStorage.getItem(TOKEN_KEY) || "";
+    const token = state?.user?.token;
 
-    if (!token) return rejectWithValue(null);
+    if (!token) return rejectWithValue({ expired: true, message: "Sessão expirada" });
 
     try {
       const data = await fetchMe();
       return data;
     } catch (err) {
-      localStorage.removeItem(TOKEN_KEY);
-      return rejectWithValue("Sessão expirada");
+      const status = err?.response?.status;
+      return rejectWithValue({
+        expired: status === 401 || status === 403,
+        message: status === 401 || status === 403
+          ? "Sessão expirada"
+          : "Não foi possível validar a sessão. Verifique a conexão.",
+      });
     }
-  }
+  },
+  { condition: (_, { getState }) => getState().user.meStatus !== "loading" }
 );
 
 export const requestPasswordResetThunk = createAsyncThunk(
@@ -75,15 +77,16 @@ export const requestPasswordResetThunk = createAsyncThunk(
   }
 );
 
-const initialState = {
+const initialState = () => ({
   user: null,
-  token: localStorage.getItem(TOKEN_KEY) || "",
+  token: getAuthToken(),
+  meStatus: "idle",
   status: "idle",
   error: "",
 
   resetStatus: "idle",
   resetError: "",
-};
+});
 
 const authSlice = createSlice({
   name: "auth",
@@ -98,7 +101,7 @@ const authSlice = createSlice({
       state.resetStatus = "idle";
       state.resetError = "";
 
-      localStorage.removeItem(TOKEN_KEY);
+      state.meStatus = "idle";
     },
 
     clearAuthError(state) {
@@ -142,22 +145,22 @@ const authSlice = createSlice({
         s.error = "Não foi possível entrar.";
       })
 
+      .addCase("cache/hydrated", (s, a) => {
+        s.user = a.payload.user;
+        s.meStatus = "idle"; // the snapshot does not validate the session
+      })
+      .addCase(meThunk.pending, (s) => {
+        s.meStatus = "loading";
+        s.error = "";
+      })
       .addCase(meThunk.fulfilled, (s, a) => {
         s.user = a.payload;
+        s.meStatus = "succeeded";
         s.error = "";
       })
       .addCase(meThunk.rejected, (s, a) => {
-        if (a.payload == null) {
-          s.user = null;
-          s.token = "";
-          s.status = "idle";
-          return;
-        }
-
-        s.user = null;
-        s.token = "";
-        s.status = "idle";
-        s.error = a.payload || "Sessão expirada";
+        s.meStatus = "failed";
+        s.error = a.payload?.message || "Não foi possível validar a sessão.";
       })
 
       .addCase(requestPasswordResetThunk.pending, (s) => {
@@ -186,4 +189,4 @@ export const selectAuthError = (s) => s.user.error;
 export const selectResetStatus = (s) => s.user.resetStatus;
 export const selectResetError = (s) => s.user.resetError;
 
-export const selectIsAuthed = (s) => !!(s.user.token || localStorage.getItem(TOKEN_KEY));
+export const selectIsAuthed = (s) => !!s.user.token;

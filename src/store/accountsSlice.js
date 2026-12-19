@@ -8,7 +8,7 @@ import {
 
 export const fetchAccountsThunk = createAsyncThunk("accounts/fetchAll", async () => {
   return await listAccounts();
-});
+}, { condition: (_, { getState }) => !!getState().user.token && getState().accounts.status !== "loading" });
 
 export const createAccountThunk = createAsyncThunk("accounts/create", async (payload) => {
   return await createAccount(payload);

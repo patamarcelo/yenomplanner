@@ -25,7 +25,7 @@ import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import Swal from "sweetalert2";
 
 import SpinnerPage from "../components/ui/Spinner";
@@ -376,10 +376,13 @@ function CategoryDialog({ open, onClose, initial }) {
 
 export default function CategoriasPage() {
   const dispatch = useDispatch();
+  const reduxStore = useStore();
   const navigate = useNavigate();
 
   const rows = useSelector(selectCategories);
   const status = useSelector(selectCategoriesStatus);
+  const loaded = useSelector((s) => s.bootstrap.loaded.categories);
+  const fresh = useSelector((s) => s.bootstrap.fresh.categories);
   const error = useSelector(selectCategoriesError);
   const deleting = useSelector(selectCategoriesDeleting);
 
@@ -388,9 +391,6 @@ export default function CategoriasPage() {
 
   const didAutoSeedRef = useRef(false);
 
-  useEffect(() => {
-    dispatch(fetchCategoriesThunk());
-  }, [dispatch]);
 
   const pageSx = {
     maxWidth: 1120,
@@ -422,7 +422,7 @@ export default function CategoriasPage() {
   }, [rows]);
 
   useEffect(() => {
-    if (status !== "succeeded") return;
+    if (!fresh || status !== "succeeded") return;
     if (didAutoSeedRef.current) return;
 
     const missing = DEFAULT_CATEGORIES.filter((c) => !existingNames.has(normName(c.name)));
@@ -432,18 +432,20 @@ export default function CategoriasPage() {
     }
 
     didAutoSeedRef.current = true;
+    const seedToken = reduxStore.getState().user.token;
 
     (async () => {
       try {
         for (const c of missing) {
+          if (reduxStore.getState().user.token !== seedToken) return;
           await dispatch(createCategoryThunk({ ...c, active: true })).unwrap();
         }
-        dispatch(fetchCategoriesThunk());
+        if (reduxStore.getState().user.token === seedToken) dispatch(fetchCategoriesThunk());
       } catch (e) {
         console.error("Erro ao popular categorias padrão automaticamente:", e);
       }
     })();
-  }, [dispatch, status, existingNames, DEFAULT_CATEGORIES]);
+  }, [dispatch, reduxStore, status, fresh, existingNames, DEFAULT_CATEGORIES]);
 
   const missingDefaults = useMemo(() => {
     return DEFAULT_CATEGORIES.filter((c) => !existingNames.has(normName(c.name)));
@@ -601,7 +603,7 @@ export default function CategoriasPage() {
           </Stack>
         </Stack>
 
-        {status === "loading" ? (
+        {status === "loading" && !loaded ? (
           <SpinnerPage status={status} />
         ) : (
           <>

@@ -17,7 +17,7 @@ export const fetchBillsThunk = createAsyncThunk("bills/fetchAll", async (_, { re
     } catch (e) {
         return rejectWithValue(e?.response?.data || { detail: "Erro ao carregar despesas" });
     }
-});
+}, { condition: (_, { getState }) => !!getState().user.token && getState().bills.status !== "loading" });
 
 export const createBillThunk = createAsyncThunk("bills/create", async (payload, { rejectWithValue }) => {
     try {

@@ -62,6 +62,7 @@ export default function RevenuesPage() {
   const accounts = useSelector(state => state.accounts?.accounts || EMPTY);
   const txStatus = useSelector(selectTransactionsStatus);
   const bootstrapStatus = useSelector(state => state.bootstrap?.status || "idle");
+  const transactionsLoaded = useSelector(state => state.bootstrap.loaded.transactions);
   const bootstrapError = useSelector(state => state.bootstrap?.error);
   const hideValues = useSelector(selectHideValues);
   const today = localISO();
@@ -95,8 +96,8 @@ export default function RevenuesPage() {
   const pageIndex = Math.min(page, Math.max(0, Math.ceil(filtered.length / perPage) - 1));
   const visibleRows = filtered.slice(pageIndex * perPage, (pageIndex + 1) * perPage);
   const loading = bootstrapStatus === "loading" || txStatus === "loading";
-  const initialLoading = !transactions.length && (loading || (txStatus === "idle" && bootstrapStatus === "idle"));
-  const unavailable = !transactions.length && (bootstrapStatus === "failed" || txStatus === "failed");
+  const initialLoading = !transactionsLoaded && (loading || (txStatus === "idle" && bootstrapStatus === "idle"));
+  const unavailable = !transactionsLoaded && (bootstrapStatus === "failed" || txStatus === "failed");
   const money = cents => hideValues ? "••••" : currencyText(cents, currency);
   const percent = value => hideValues ? "••••" : formatPercent(value);
 
@@ -164,11 +165,11 @@ export default function RevenuesPage() {
       </Box>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <Button size="small" variant="outlined" startIcon={loading ? <CircularProgress size={15} /> : <RefreshRoundedIcon />} disabled={loading} onClick={() => dispatch(bootstrapThunk())}>Atualizar</Button>
-        <Button size="small" variant="outlined" startIcon={<FileDownloadRoundedIcon />} disabled={!filtered.length || exporting || hideValues || loading} onClick={exportExcel}>{exporting ? "Exportando..." : "Excel"}</Button>
+        <Button size="small" variant="outlined" startIcon={<FileDownloadRoundedIcon />} disabled={!filtered.length || exporting || hideValues || !transactionsLoaded} onClick={exportExcel}>{exporting ? "Exportando..." : "Excel"}</Button>
       </Stack>
     </Stack>
     {exportError && <Alert severity="error">{exportError}</Alert>}
-    {bootstrapStatus === "failed" && <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => dispatch(bootstrapThunk())}>Tentar novamente</Button>}>Não foi possível atualizar os dados. {transactions.length ? "Exibindo os últimos dados carregados." : String(bootstrapError || "Verifique a conexão.")}</Alert>}
+    {bootstrapStatus === "failed" && <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => dispatch(bootstrapThunk())}>Tentar novamente</Button>}>Não foi possível atualizar os dados. {transactionsLoaded ? "Exibindo os últimos dados carregados." : String(bootstrapError || "Verifique a conexão.")}</Alert>}
     <Paper variant="outlined" sx={sectionSx}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
         <Typography fontWeight={750}>Filtros</Typography>

@@ -65,7 +65,7 @@ import { fetchAllTransactionsThunk, selectTransactionsApi } from "../store/trans
 import { listAccounts } from "../api/accountsApi";
 
 import { formatBRL } from "../utils/money";
-import { selectActiveCategories, fetchCategoriesThunk } from "../store/categoriesSlice";
+import { selectActiveCategories } from "../store/categoriesSlice";
 
 import Swal from "sweetalert2";
 import SpinnerPage from "../components/ui/Spinner";
@@ -775,6 +775,7 @@ export default function BillsPage() {
 
     const bills = useSelector(selectBills);
     const status = useSelector(selectBillsStatus);
+    const loaded = useSelector((s) => s.bootstrap.loaded.bills);
     const error = useSelector(selectBillsError);
 
     const txns = useSelector(selectTransactionsApi);
@@ -827,11 +828,6 @@ export default function BillsPage() {
         }
     };
 
-    useEffect(() => {
-        dispatch(fetchBillsThunk());
-        dispatch(fetchAllTransactionsThunk());
-        dispatch(fetchCategoriesThunk());
-    }, [dispatch]);
 
     const yearOptions = useMemo(() => {
         const set = new Set([currentYear]);
@@ -2023,7 +2019,7 @@ export default function BillsPage() {
                     </CardContent>
                 </Card>
 
-                {status === "loading" ? (
+                {status === "loading" && !loaded ? (
                     <SpinnerPage status={status} />
                 ) : (
                     <>

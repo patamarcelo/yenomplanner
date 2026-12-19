@@ -450,9 +450,10 @@ export default function Invoices() {
     });
   }, [txns]);
 
+  const invoicesComplete = useSelector((s) => s.bootstrap.invoicesComplete);
   useEffect(() => {
-    dispatch(fetchInvoicesThunk());
-  }, [dispatch]);
+    if (!invoicesComplete) dispatch(fetchInvoicesThunk());
+  }, [dispatch, invoicesComplete]);
 
   const initial = useMemo(() => {
     const now = new Date();

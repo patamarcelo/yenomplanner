@@ -3,6 +3,8 @@ import React, { useMemo, useState, useEffect, useRef, lazy, Suspense, useCallbac
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   AppBar,
+  Alert,
+  LinearProgress,
   Box,
   Drawer,
   IconButton,
@@ -34,7 +36,7 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 
 import { useThemeMode } from "../theme";
 
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector, useDispatch, useStore } from "react-redux";
 import { setMonth } from "../store/financeSlice.js";
 
 import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
@@ -44,6 +46,7 @@ import { alpha } from "@mui/material/styles";
 
 import { meThunk, logout, selectAuthUser } from "../store/authSlice";
 import { bootstrapThunk } from "../store/bootstrapThunk";
+import Spinner from "../components/ui/Spinner";
 
 import ExitToAppRoundedIcon from "@mui/icons-material/ExitToAppRounded";
 import MonetizationOnRoundedIcon from "@mui/icons-material/MonetizationOnRounded";
@@ -236,17 +239,21 @@ export default function Layout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const reduxStore = useStore();
   const user = useSelector(selectAuthUser);
 
   const month = useSelector((s) => s.finance.month);
   const hideValues = useSelector(selectHideValues);
 
-  const token = useSelector((s) => s.user.token) || localStorage.getItem("authToken") || "";
+  const token = useSelector((s) => s.user.token);
   const currentUser = useSelector((s) => s.user.user);
-  const authStatus = useSelector((s) => s.user.status);
+  const meStatus = useSelector((s) => s.user.meStatus);
 
   const bootstrapStatus = useSelector((s) => s.bootstrap?.status || "idle");
   const bootstrapLastLoadedAt = useSelector((s) => s.bootstrap?.lastLoadedAt || null);
+  const hasFinancialData = Boolean(bootstrapLastLoadedAt);
+  const syncFailed = bootstrapStatus === "failed" || meStatus === "failed";
+  const syncing = bootstrapStatus === "loading" || meStatus === "loading";
 
   const isMdUp = useMediaQuery(theme.breakpoints.up("md"));
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -278,7 +285,8 @@ export default function Layout({ children }) {
 
   const activeIcon = location.pathname.startsWith("/cadastros") ? activeNav?.icon : null;
 
-  const bootstrapInFlightRef = useRef(false);
+  const syncInFlightRef = useRef(null);
+  const syncAttemptRef = useRef({ token: "", at: 0 });
 
   useEffect(() => {
     if (!isMdUp) setMobileOpen(false);
@@ -321,100 +329,57 @@ export default function Layout({ children }) {
 
   const runBootstrap = useCallback(
     async ({ force = false } = {}) => {
-      if (isPublicRoute) return;
-      if (!token) return;
-      if (!currentUser) return;
-      if (bootstrapInFlightRef.current) return;
-      if (bootstrapStatus === "loading") return;
+      if (isPublicRoute || !token || reduxStore.getState().user.token !== token) return;
+      if (syncInFlightRef.current?.token === token) return;
 
-      if (!force && bootstrapLastLoadedAt) {
-        const elapsed = Date.now() - bootstrapLastLoadedAt;
-        if (elapsed < BOOTSTRAP_REFRESH_MS) return;
-      }
-
-      bootstrapInFlightRef.current = true;
+      const lastAttempt = syncAttemptRef.current;
+      if (!force && lastAttempt.token === token && Date.now() - lastAttempt.at < BOOTSTRAP_REFRESH_MS) return;
+      const attempt = { token };
+      syncInFlightRef.current = attempt;
+      syncAttemptRef.current = { token, at: Date.now() };
 
       try {
-        await dispatch(bootstrapThunk()).unwrap();
-      } catch (err) {
-        console.error("Erro no bootstrap:", err);
+        // Restored user/data stay visible while we validate the session.
+        const me = await dispatch(meThunk());
+        if (!meThunk.fulfilled.match(me)) return;
+        const state = reduxStore.getState();
+        if (state.user.token !== token || !state.user.user) return;
+        await dispatch(bootstrapThunk());
       } finally {
-        bootstrapInFlightRef.current = false;
+        if (syncInFlightRef.current === attempt) syncInFlightRef.current = null;
       }
     },
-    [
-      isPublicRoute,
-      token,
-      currentUser,
-      bootstrapStatus,
-      bootstrapLastLoadedAt,
-      dispatch,
-    ]
+    [isPublicRoute, token, dispatch, reduxStore]
   );
 
   useEffect(() => {
     if (isPublicRoute) return;
-
     if (!token) {
+      setNewOpen(false);
       navigate("/login", { replace: true });
       return;
     }
-
-    if (!currentUser && authStatus === "loading") return;
-
-    if (!currentUser && authStatus !== "loading") {
-      dispatch(meThunk())
-        .unwrap()
-        .catch(() => {
-          dispatch(logout());
-          navigate("/login", { replace: true });
-        });
-    }
-  }, [isPublicRoute, token, currentUser, authStatus, dispatch, navigate]);
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    if (bootstrapStatus === "idle" || bootstrapStatus === "failed") {
-      runBootstrap({ force: true });
-    }
-  }, [currentUser, bootstrapStatus, runBootstrap]);
-
-  useEffect(() => {
-    if (!currentUser || isPublicRoute) return;
-
-    const isDashboardRoute = location.pathname === "/";
-    const isTransactionsRoute = location.pathname.startsWith("/lancamentos");
-
-    const isRevenuesRoute = location.pathname === "/receitas";
-    if (isDashboardRoute || isTransactionsRoute || isRevenuesRoute) {
-      runBootstrap();
-    }
-  }, [currentUser, isPublicRoute, location.pathname, runBootstrap]);
+    void runBootstrap();
+  }, [isPublicRoute, token, location.pathname, runBootstrap, navigate]);
 
   useEffect(() => {
     if (isPublicRoute) return;
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible" && currentUser) {
-        runBootstrap();
-      }
-    }
-
-    function handleFocus() {
-      if (currentUser) {
-        runBootstrap();
-      }
-    }
-
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void runBootstrap();
+    };
+    const handleFocus = () => { void runBootstrap(); };
+    const handleOnline = () => { void runBootstrap({ force: true }); };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("focus", handleFocus);
-
+    window.addEventListener("pageshow", handleFocus);
+    window.addEventListener("online", handleOnline);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("pageshow", handleFocus);
+      window.removeEventListener("online", handleOnline);
     };
-  }, [isPublicRoute, currentUser, runBootstrap]);
+  }, [isPublicRoute, runBootstrap]);
 
   if (isPublicRoute) {
     return (
@@ -433,6 +398,18 @@ export default function Layout({ children }) {
     );
   }
 
+  if (!token) return null;
+  if (!currentUser) {
+    return (
+      <Box sx={{ p: 2, pt: "calc(env(safe-area-inset-top, 0px) + 16px)" }}>
+        {meStatus === "failed" ? (
+          <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => runBootstrap({ force: true })}>Tentar novamente</Button>}>
+            Não foi possível validar sua sessão. Verifique a conexão.
+          </Alert>
+        ) : <Spinner status="loading" />}
+      </Box>
+    );
+  }
   const drawerW = collapsed ? DRAWER_COLLAPSED : DRAWER_EXPANDED;
   const effectiveCollapsed = isMdUp ? collapsed : false;
 
@@ -461,7 +438,6 @@ export default function Layout({ children }) {
     setMobileOpen(false);
 
     dispatch(logout());
-    dispatch({ type: "app/reset" });
 
     trackEvent("logout_clicked");
 
@@ -636,7 +612,7 @@ export default function Layout({ children }) {
         transition: `padding ${drawerTransition}`, display: "flex", flexDirection: "column", gap: 1 }}>
         <Tooltip title={effectiveCollapsed ? "Novo lançamento" : ""} placement="right">
           <Button fullWidth variant={effectiveCollapsed ? "outlined" : "contained"}
-            aria-label="Novo lançamento" onClick={() => setNewOpen(true)}
+            aria-label="Novo lançamento" disabled={!hasFinancialData} onClick={() => setNewOpen(true)}
             sx={{ borderRadius: effectiveCollapsed ? 14 : 999, height: 40, minWidth: 0,
               overflow: "hidden", fontWeight: 800, whiteSpace: "nowrap",
               transition: `background-color ${drawerTransition}, border-radius ${drawerTransition}, color ${drawerTransition}` }}>
@@ -1033,6 +1009,11 @@ export default function Layout({ children }) {
             </Stack>
           </Toolbar>
         </AppBar>
+        {hasFinancialData ? (
+          <Box sx={{ height: 2, flexShrink: 0 }}>
+            {syncing && <LinearProgress aria-label="Atualizando dados" sx={{ height: 2 }} />}
+          </Box>
+        ) : null}
 
         <Box
           data-viewport-content
@@ -1056,13 +1037,27 @@ export default function Layout({ children }) {
             },
           }}
         >
-          {children}
+          {syncFailed && (
+            <Alert
+              severity="warning"
+              sx={{ mb: 1 }}
+              action={<Button color="inherit" size="small" onClick={() => runBootstrap({ force: true })}>Tentar novamente</Button>}
+            >
+              {hasFinancialData
+                ? `Não foi possível atualizar. Exibindo dados salvos de ${new Date(bootstrapLastLoadedAt).toLocaleString("pt-BR")}.`
+                : "Não foi possível carregar os dados. Verifique a conexão."}
+            </Alert>
+          )}
+          {hasFinancialData || ["/cadastros", "/cadastros/usuario", "/cadastros/suporte"].includes(location.pathname)
+            ? children
+            : !syncFailed && <Spinner status="loading" />}
         </Box>
 
         {!isPublicRoute && isMobile && !newOpen ? (
           <Fab
             color="primary"
             aria-label="Novo lançamento"
+            disabled={!hasFinancialData}
             onClick={() => setNewOpen(true)}
             sx={(t) => ({
               position: "fixed",

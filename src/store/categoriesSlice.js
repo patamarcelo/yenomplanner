@@ -44,9 +44,10 @@ function isSlugConflict(err) {
 }
 
 // cria com retries: slug, slug-2, slug-3...
-async function createWithSlugRetry(payload, maxTries = 6) {
+async function createWithSlugRetry(payload, maxTries = 6, isCurrentSession = () => true) {
     const base = slugifyBR(payload?.name);
     for (let i = 0; i < maxTries; i++) {
+        if (!isCurrentSession()) throw new Error("Sessão alterada");
         const slug = i === 0 ? base : `${base}-${i + 1}`;
         try {
             return await createCategory({ ...payload, slug });
@@ -71,12 +72,14 @@ export const fetchCategoriesThunk = createAsyncThunk(
         } catch (e) {
             return rejectWithValue({ detail: tryGetDetail(e) });
         }
-    }
+    },
+    { condition: (_, { getState }) => !!getState().user.token && getState().categories.status !== "loading" }
 );
 
 export const createCategoryThunk = createAsyncThunk(
     "categories/create",
-    async (payload, { rejectWithValue }) => {
+    async (payload, { getState, rejectWithValue }) => {
+        const token = getState().user.token;
         try {
             // payload esperado: { name, color, icon, active }
             // backend exige slug -> geramos aqui
@@ -87,7 +90,8 @@ export const createCategoryThunk = createAsyncThunk(
                     icon: payload?.icon ?? null,
                     active: payload?.active !== false,
                 },
-                6
+                6,
+                () => getState().user.token === token
             );
 
             // seu categoriesApi retorna data cru; vamos mapear no padrão do store:
